@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Кот Сбежал — Реальный Дом</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:none;font-family:'Courier New',monospace}
+#c{position:fixed;inset:0;display:block}
+
+/* LOADING */
+#loading{position:fixed;inset:0;background:#070510;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:200}
+#loading h2{color:#E8A830;font-size:15px;letter-spacing:3px}
+#lsub{color:rgba(200,170,100,.55);font-size:10px;letter-spacing:1px}
+#lstep{color:rgba(168,85,247,.7);font-size:9px;letter-spacing:1px;min-height:14px;text-align:center}
+#lbar{width:240px;height:5px;background:#1A1020;border-radius:3px;overflow:hidden;border:1px solid rgba(120,60,200,.25)}
+#lfill{height:100%;width:0%;background:linear-gradient(90deg,#7c3aed,#c084fc,#E8A830);border-radius:3px;transition:width .3s}
+
+/* HUD */
+#rlabel{position:fixed;top:env(safe-area-inset-top,10px);left:50%;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#E8A830;font-size:11px;padding:5px 16px;border-radius:20px;border:1px solid #5A3A08;letter-spacing:1px;z-index:20;pointer-events:none;white-space:nowrap;max-width:78vw;text-align:center;display:none}
+#dangerbar{position:fixed;top:env(safe-area-inset-top,10px);right:12px;display:none;flex-direction:column;align-items:flex-end;gap:3px;z-index:20;pointer-events:none}
+#dangerbar span{font-size:8px;color:rgba(255,60,60,.55);letter-spacing:.5px}
+#dtrack{width:72px;height:7px;background:rgba(0,0,0,.5);border-radius:4px;border:1px solid rgba(255,60,60,.18);overflow:hidden}
+#dfill{height:100%;width:0%;background:linear-gradient(90deg,#ff6600,#ff0000);border-radius:4px;transition:width .1s}
+
+#msg{position:fixed;top:58px;left:50%;transform:translateX(-50%);background:rgba(8,5,2,.97);border:1px solid #7A5A18;color:#E8D098;font-size:12px;padding:12px 18px;border-radius:10px;max-width:88vw;text-align:center;line-height:1.8;display:none;z-index:30;pointer-events:none}
+
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:18;transition:background .2s}
+#vignette.near{background:radial-gradient(ellipse at center,transparent 38%,rgba(180,0,0,.38) 100%)}
+#vignette.caught{background:rgba(160,0,0,.72)}
+
+/* MINIMAP */
+#minimap{position:fixed;top:env(safe-area-inset-top,10px);left:12px;width:86px;height:86px;background:rgba(0,0,0,.65);border:1px solid rgba(255,200,60,.18);border-radius:8px;z-index:20;overflow:hidden;display:none}
+
+/* INVENTORY */
+#invbar{position:fixed;bottom:0;left:0;width:100%;height:68px;background:rgba(6,4,2,.92);border-top:1px solid #3A2008;display:none;align-items:center;padding:0 12px;gap:7px;z-index:20}
+#invlbl{color:#4A2C08;font-size:9px;white-space:nowrap;margin-right:2px}
+.is{width:44px;height:44px;border:1px solid #2A1408;border-radius:8px;background:rgba(30,18,5,.7);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.is.has{border-color:#B08010;background:rgba(100,65,8,.3)}
+
+/* ACTION BTN */
+#actbtn{position:fixed;right:18px;bottom:86px;width:70px;height:70px;background:rgba(200,160,20,.15);border:2px solid rgba(232,168,48,.65);border-radius:50%;display:none;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:#FFD700;z-index:25;gap:2px;letter-spacing:1px;pointer-events:all}
+#actbtn span{font-size:8px;text-align:center;max-width:58px;line-height:1.3;padding:0 4px}
+#actbtn.vis{display:flex}
+#actbtn.dm{border-color:rgba(160,0,255,.8)!important;color:#c084fc!important;background:rgba(90,0,180,.2)!important}
+
+/* JOYSTICK */
+#joypad{position:fixed;left:16px;bottom:86px;width:118px;height:118px;z-index:25;pointer-events:all;display:none}
+#joy-base{width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.1);position:absolute;top:0;left:0}
+#joy-knob{width:46px;height:46px;border-radius:50%;background:rgba(255,200,60,.28);border:2px solid rgba(255,200,60,.5);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 0 14px rgba(255,200,60,.2)}
+
+/* LOOK ZONE */
+#lookzone{position:fixed;right:0;top:0;width:52%;height:calc(100% - 68px);z-index:15;pointer-events:none;display:none}
+
+/* CROSSHAIR */
+#xhair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:14px;height:14px;pointer-events:none;z-index:20;opacity:.4;display:none}
+#xhair::before,#xhair::after{content:'';position:absolute;background:rgba(255,255,255,.9);border-radius:1px}
+#xhair::before{width:1.5px;height:100%;left:50%;transform:translateX(-50%)}
+#xhair::after{height:1.5px;width:100%;top:50%;transform:translateY(-50%)}
+
+/* START */
+#start{position:fixed;inset:0;background:linear-gradient(160deg,#070510,#0A0704);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;z-index:300;padding:20px}
+#start h1{color:#E8A830;font-size:clamp(15px,5vw,24px);letter-spacing:3px;text-align:center;line-height:1.7}
+.ssub{font-size:11px;line-height:1.9;text-align:center;color:rgba(200,175,130,.7);max-width:310px}
+.warn-box{border:1px solid rgba(200,0,0,.28);border-radius:8px;padding:10px 16px;font-size:10px;color:rgba(220,80,80,.8);text-align:center;line-height:1.9;max-width:295px}
+.sbtn{background:#3E2308;border:1.5px solid #E8A830;color:#E8A830;font-family:'Courier New',monospace;font-size:13px;padding:13px 34px;border-radius:25px;cursor:pointer;letter-spacing:2px;-webkit-appearance:none;width:210px}
+.sbtn:active{background:#6A3C10}
+
+/* WIN / GAMEOVER */
+#win,#gameover{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:15px;z-index:400;padding:20px}
+#win{background:rgba(2,10,3,.98)}
+#win h1{color:#5EE86A;font-size:clamp(20px,6vw,28px);letter-spacing:3px}
+#win p{color:#A8E8B0;font-size:12px;line-height:2.2;text-align:center}
+#gameover{background:rgba(20,0,0,.98)}
+#gameover h1{color:#ff4444;font-size:clamp(16px,5vw,24px);letter-spacing:2px;text-align:center;line-height:1.6}
+#gameover p{color:rgba(255,180,180,.8);font-size:11px;line-height:2;text-align:center}
+.gbtn{background:#3A0808;border:1.5px solid #ff4444;color:#ff4444;font-family:'Courier New',monospace;font-size:12px;padding:13px 34px;border-radius:25px;cursor:pointer;letter-spacing:2px;-webkit-appearance:none;width:210px}
+.gbtn:active{background:#5A1010}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<!-- LOADING -->
+<div id="loading">
+  <div style="font-size:52px">🏠💀🐱</div>
+  <h2>КОТ СБЕЖАЛ 3D</h2>
+  <div id="lstep">Ожидание...</div>
+  <div id="lbar"><div id="lfill"></div></div>
+  <div id="lsub">Загружается настоящий дом + персонажи</div>
+</div>
+
+<!-- HUD (hidden until game starts) -->
+<div id="vignette"></div>
+<div id="xhair"></div>
+<div id="rlabel">🐱 Дом · Найди выход!</div>
+<div id="dangerbar"><span>💀 ОПАСНОСТЬ</span><div id="dtrack"><div id="dfill"></div></div></div>
+<div id="msg"></div>
+<div id="minimap"><canvas id="mmc" width="86" height="86"></canvas></div>
+<div id="invbar">
+  <span id="invlbl">👜</span>
+  <div class="is" id="i0"></div>
+  <div class="is" id="i1"></div>
+  <div class="is" id="i2"></div>
+  <div class="is" id="i3"></div>
+</div>
+<div id="actbtn" onclick="doInteract()">[ E ]<span id="actlbl">Действие</span></div>
+<div id="joypad"><div id="joy-base"></div><div id="joy-knob"></div></div>
+<div id="lookzone"></div>
+
+<!-- START -->
+<div id="start">
+  <div style="font-size:56px;line-height:1.1">🐱💀👴</div>
+  <h1>КОТ СБЕЖАЛ<br>РЕАЛЬНЫЙ ДОМ 3D</h1>
+  <p class="ssub">Кот заперт в настоящем доме.<br>Хозяин подскажет где ключи.<br>Смерть бродит по комнатам.</p>
+  <div class="warn-box">⚠️ Смерть поймает тебя без амулета!<br>Сначала возьми 💜 Амулет на полке,<br>потом ищи 🔑 Золотой ключ к выходу.</div>
+  <p class="ssub" style="color:rgba(130,105,70,.42);font-size:10px">🕹 Джойстик — движение · Правая зона — обзор<br>Нажми E / тап — взаимодействие</p>
+  <button class="sbtn" onclick="startGame()">▶ &nbsp;ИГРАТЬ</button>
+</div>
+
+<!-- WIN -->
+<div id="win">
+  <div style="font-size:64px">🐱</div>
+  <h1>СВОБОДА!</h1>
+  <p>Кот обхитрил Смерть<br>и вырвался из дома!<br>🌙 Звёзды, свобода! ✨</p>
+  <button class="sbtn" onclick="location.reload()">Играть снова</button>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameover">
+  <div style="font-size:64px">💀</div>
+  <h1>СМЕРТЬ<br>ПОЙМАЛА КОТА!</h1>
+  <p>Возьми 💜 Амулет сначала —<br>он отпугнёт Смерть!</p>
+  <button class="gbtn" onclick="location.reload()">Попробовать снова</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+// ═══════════════════════════════════════
+//  ALL GLOBALS – declared before use
+// ═══════════════════════════════════════
+var renderer   = null;
+var scene      = null;
+var camera     = null;
+var raycaster  = null;
+var clock      = null;
+
+var gameRunning    = false;
+var engineReady    = false;
+
+var yaw   = 0;
+var pitch = 0;
+var joyVec = {x:0, y:0};
+var joyTouchId = null;
+var joyOrigin  = {x:0, y:0};
+var lookTouchId = null;
+var lookLast    = {x:0, y:0};
+
+var interactables = [];
+var dynObjs       = [];
+var targetObj     = null;
+
+var deathMesh   = null;
+var deathMixer  = null;
+var deathWP     = [];
+var deathWpIdx  = 0;
+var deathWpT    = 0;
+var deathCaught = false;
+var deathRepelled = false;
+
+var floorBounds = {minX:-12, maxX:12, minZ:-12, maxZ:12};
+var mapScale = 1, mapOX = 0, mapOZ = 0;
+
+var G = {inv:[], emoji:{}, found:{}};
+
+// consts
+var PLAYER_H        = 1.7;
+var MOVE_SPEED      = 4.2;
+var SENS            = 0.006;
+var DEATH_SPEED     = 1.7;
+var DEATH_CATCH     = 1.6;
+var DEATH_WARN      = 5.5;
+var INTERACT_DIST   = 3.5;
+
+// ═══════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════
+var msgTimer = null;
+function showMsg(t, d) {
+  d = d || 3400;
+  var el = document.getElementById('msg');
+  el.textContent = t;
+  el.style.display = 'block';
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(function(){ el.style.display='none'; }, d);
+}
+function hasItem(n){ return G.inv.indexOf(n) >= 0; }
+function addItem(e, n){
+  if(G.inv.length >= 4){ showMsg('Инвентарь полон!'); return false; }
+  if(hasItem(n)) return false;
+  G.inv.push(n); G.emoji[n] = e; redrawInv(); return true;
+}
+function removeItem(n){
+  var i = G.inv.indexOf(n);
+  if(i >= 0) G.inv.splice(i, 1);
+  redrawInv();
+}
+function redrawInv(){
+  for(var i=0; i<4; i++){
+    var s = document.getElementById('i'+i);
+    s.textContent  = G.inv[i] ? G.emoji[G.inv[i]] : '';
+    s.className    = 'is' + (G.inv[i] ? ' has' : '');
+  }
+}
+function setStep(txt, pct){
+  document.getElementById('lstep').textContent = txt;
+  document.getElementById('lfill').style.width = pct + '%';
+}
+
+// ═══════════════════════════════════════
+//  THREE HELPERS
+// ═══════════════════════════════════════
+function mkBox(w,h,d,c){
+  var m = new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),
+    new THREE.MeshLambertMaterial({color:c})
+  );
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function mkCyl(r,h,c,s){
+  s = s||10;
+  return new THREE.Mesh(
+    new THREE.CylinderGeometry(r,r,h,s),
+    new THREE.MeshLambertMaterial({color:c})
+  );
+}
+function pos(m,x,y,z){ m.position.set(x,y,z); return m; }
+function addI(m, id, lbl, cb){
+  m.userData = {interactable:true, id:id, label:lbl, action:cb};
+  interactables.push(m);
+}
+
+// ═══════════════════════════════════════
+//  FAT MAN
+// ═══════════════════════════════════════
+function makeFatMan(x, y, z, ry){
+  var g = new THREE.Group();
+  var skin = new THREE.MeshLambertMaterial({color:0xD4A574});
+  var suit = new THREE.MeshLambertMaterial({color:0x22223A});
+  var white= new THREE.MeshLambertMaterial({color:0xF0EDE8});
+  var red  = new THREE.MeshLambertMaterial({color:0xC02020});
+  var dark = new THREE.MeshLambertMaterial({color:0x080808});
+  var brn  = new THREE.MeshLambertMaterial({color:0x120A04});
+
+  function add(geo, mat, px,py,pz, sx,sy,sz){
+    sx=sx||1; sy=sy||1; sz=sz||1;
+    var m = new THREE.Mesh(geo, mat);
+    m.position.set(px,py,pz);
+    m.scale.set(sx,sy,sz);
+    m.castShadow=true;
+    g.add(m);
+    return m;
+  }
+
+  add(new THREE.SphereGeometry(.54,12,9), skin,  0,.65,0, 1,1.05,.9);
+  add(new THREE.SphereGeometry(.56,12,9), suit,  0,.52,0, 1,.57,.9);
+  add(new THREE.BoxGeometry(.26,.52,.12), white, 0,.62,.5);
+  add(new THREE.BoxGeometry(.08,.4,.07),  red,   0,.6,.57);
+  add(new THREE.SphereGeometry(.38,12,9),skin,   0,1.44,0,1.05,.96,1);
+  add(new THREE.SphereGeometry(.37,10,6),brn,    0,1.7,0, 1.07,.42,1.07);
+  add(new THREE.SphereGeometry(.05,8,6), dark, -.11,1.49,.36);
+  add(new THREE.SphereGeometry(.05,8,6), dark,  .11,1.49,.36);
+  add(new THREE.SphereGeometry(.07,8,6), new THREE.MeshLambertMaterial({color:0xC08060}), 0,1.43,.39);
+  add(new THREE.SphereGeometry(.058,6,4),brn, -.1,1.37,.38, 1.5,.5,.8);
+  add(new THREE.SphereGeometry(.058,6,4),brn,  .1,1.37,.38, 1.5,.5,.8);
+  add(new THREE.SphereGeometry(.095,8,6),skin,-.37,1.45,0);
+  add(new THREE.SphereGeometry(.095,8,6),skin, .37,1.45,0);
+  // arms
+  add(new THREE.CylinderGeometry(.13,.15,.62,8),suit,-.64,.76,0, 1,1,1);
+  add(new THREE.CylinderGeometry(.13,.15,.62,8),suit, .64,.76,0, 1,1,1);
+  g.children[g.children.length-2].rotation.z = -0.45;
+  g.children[g.children.length-1].rotation.z =  0.45;
+  add(new THREE.SphereGeometry(.12,8,6),skin,-.78,.48,.18);
+  add(new THREE.SphereGeometry(.12,8,6),skin, .78,.48,.18);
+  // legs
+  add(new THREE.CylinderGeometry(.14,.12,.44,8),new THREE.MeshLambertMaterial({color:0x1A1A2E}),-.22,.12,0);
+  add(new THREE.CylinderGeometry(.14,.12,.44,8),new THREE.MeshLambertMaterial({color:0x1A1A2E}), .22,.12,0);
+  add(new THREE.BoxGeometry(.17,.1,.28),dark,-.22,-.1,.05);
+  add(new THREE.BoxGeometry(.17,.1,.28),dark, .22,-.1,.05);
+
+  // glow
+  var gl = new THREE.PointLight(0xFFE090,.55,3);
+  gl.position.set(0,1.5,0); g.add(gl);
+  dynObjs.push({type:'lamp', light:gl, base:.55, t:0});
+
+  g.position.set(x,y,z);
+  g.rotation.y = ry||0;
+  scene.add(g);
+  return g;
+}
+
+// ═══════════════════════════════════════
+//  DEATH PLACEHOLDER
+// ═══════════════════════════════════════
+function makeDeathMesh(x, y, z){
+  var g   = new THREE.Group();
+  var bone= new THREE.MeshLambertMaterial({color:0xD8D0C0});
+  var rob = new THREE.MeshLambertMaterial({color:0x040406, transparent:true, opacity:.97});
+
+  function addP(geo,mat,px,py,pz,sx,sy,sz){
+    sx=sx||1; sy=sy||1; sz=sz||1;
+    var m=new THREE.Mesh(geo,mat);
+    m.position.set(px,py,pz); m.scale.set(sx,sy,sz); m.castShadow=true; g.add(m);
+    return m;
+  }
+
+  addP(new THREE.CylinderGeometry(.07,.5,2.1,10), rob, 0,.95,0);
+  addP(new THREE.SphereGeometry(.22,12,9),          bone, 0,2.08,0, 1,1.12,1);
+  addP(new THREE.BoxGeometry(.24,.1,.2),             bone, 0,1.89,.06);
+  for(var i=-1;i<=1;i++){
+    addP(new THREE.BoxGeometry(.055,.09,.05), new THREE.MeshLambertMaterial({color:0xE8E0D0}), i*.07, 1.84, .14);
+  }
+  addP(new THREE.ConeGeometry(.28,.58,8), rob, 0,2.44,0);
+  // scythe
+  addP(new THREE.CylinderGeometry(.024,.024,2.3,6), new THREE.MeshLambertMaterial({color:0x2A1800}), .42,1.15,0);
+  g.children[g.children.length-1].rotation.z = 0.35;
+  addP(new THREE.TorusGeometry(.42,.042,6,16,Math.PI*.78), new THREE.MeshLambertMaterial({color:0xC8D0D8}), .78,2.0,0);
+  g.children[g.children.length-1].rotation.z = -0.75;
+
+  // red eyes
+  var eyeMat = new THREE.MeshStandardMaterial({color:0xFF0000,emissive:0xFF0000,emissiveIntensity:2});
+  [-0.09,0.09].forEach(function(ex){
+    var eye=new THREE.Mesh(new THREE.SphereGeometry(.052,8,6),eyeMat);
+    eye.position.set(ex,2.1,.18); g.add(eye);
+    var el=new THREE.PointLight(0xFF0000,1.4,2.5);
+    el.position.set(ex,2.1,.35); g.add(el);
+    dynObjs.push({type:'deathEye', light:el, base:1.4, t:Math.random()*10});
+  });
+
+  // smoke dots
+  var sg=new THREE.BufferGeometry();
+  var sp=[];
+  for(var i=0;i<48;i++) sp.push((Math.random()-.5)*.9, Math.random()*2, (Math.random()-.5)*.9);
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(sp,3));
+  g.add(new THREE.Points(sg, new THREE.PointsMaterial({color:0x220022,size:.055,transparent:true,opacity:.45})));
+
+  g.position.set(x,y,z);
+  scene.add(g);
+  return g;
+}
+
+// ═══════════════════════════════════════
+//  PICKUPS & FAT MAN PLACEMENT
+// ═══════════════════════════════════════
+function placeGameObjects(){
+  var bnd = floorBounds;
+  var cx  = (bnd.minX+bnd.maxX)/2;
+  var cz  = (bnd.minZ+bnd.maxZ)/2;
+  var rw  = (bnd.maxX-bnd.minX)*.45;
+  var rh  = (bnd.maxZ-bnd.minZ)*.45;
+
+  // Helper: glowing pickup
+  function pickup(geoFn, color, emissive, name, x, z, label, id){
+    var mat = new THREE.MeshStandardMaterial({color:color, emissive:emissive, roughness:.25, metalness:.7});
+    var m = new THREE.Mesh(geoFn(), mat);
+    m.name = name;
+    m.position.set(x, 1.05, z);
+    m.castShadow = true;
+    scene.add(m);
+    var lt = new THREE.PointLight(color, 1.0, 2.8);
+    lt.position.set(x, 1.4, z);
+    scene.add(lt);
+    dynObjs.push({type:'bob',    mesh:m,  base:1.05, t:Math.random()*6});
+    dynObjs.push({type:'deathEye', light:lt, base:1.0, t:Math.random()*8});
+    addI(m, id, label, function(){ interact(id); });
+    return m;
+  }
+
+  // 🗝️ Copper key
+  pickup(
+    function(){ return new THREE.CylinderGeometry(.06,.06,.06,10); },
+    0xE8C020, 0x664400, 'k1',
+    cx, cz+rh*.6,
+    'Взять медный ключ', 'key1'
+  );
+
+  // 💜 Amulet
+  pickup(
+    function(){ return new THREE.OctahedronGeometry(.11); },
+    0xAA00FF, 0x550088, 'amulet',
+    cx+rw*.7, cz,
+    'Взять амулет 💜', 'amulet'
+  );
+
+  // 🔑 Golden key
+  pickup(
+    function(){ return new THREE.CylinderGeometry(.065,.065,.065,10); },
+    0xFFD700, 0x886600, 'k2',
+    cx-rw*.7, cz-rh*.5,
+    'Взять золотой ключ', 'key2'
+  );
+
+  // 🚪 Exit door glow
+  var exitMat = new THREE.MeshStandardMaterial({color:0x00FF88, emissive:0x00FF88, emissiveIntensity:.6, transparent:true, opacity:.28});
+  var exitGlow = new THREE.Mesh(new THREE.BoxGeometry(.06,2.4,1.4), exitMat);
+  exitGlow.name = 'exitdoor';
+  exitGlow.position.set(cx+rw*.9, 1.2, cz);
+  scene.add(exitGlow);
+  var exitBase = new THREE.Mesh(new THREE.BoxGeometry(.08,2.4,1.4), new THREE.MeshLambertMaterial({color:0x1A1008}));
+  exitBase.position.set(cx+rw*.9, 1.2, cz);
+  exitBase.castShadow = true;
+  scene.add(exitBase);
+  var exL = new THREE.PointLight(0x00FF88, 1.0, 5);
+  exL.position.set(cx+rw*.9, 2.0, cz);
+  scene.add(exL);
+  dynObjs.push({type:'deathEye', light:exL, base:1.0, t:5});
+  addI(exitGlow, 'exit', 'ВЫХОД 🚪 — открыть дверь', function(){ interact('exit'); });
+  addI(exitBase, 'exit', 'ВЫХОД 🚪 — открыть дверь', function(){ interact('exit'); });
+
+  // 👴 Fat Man
+  makeFatMan(cx-1.0, 0, cz+rh*.3, Math.PI*.1);
+  var fmHit = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2,2.1,1.0),
+    new THREE.MeshLambertMaterial({color:0x000000, transparent:true, opacity:0})
+  );
+  fmHit.position.set(cx-1.0, 1.05, cz+rh*.3);
+  scene.add(fmHit);
+  addI(fmHit, 'owner', 'Поговорить с хозяином 👴', function(){ interact('owner'); });
+
+  // Death waypoints
+  deathWP = [
+    new THREE.Vector3(cx+rw*.5,  0, cz+rh*.4),
+    new THREE.Vector3(cx-rw*.5,  0, cz-rh*.4),
+    new THREE.Vector3(cx+rw*.3,  0, cz-rh*.6),
+    new THREE.Vector3(cx-rw*.3,  0, cz+rh*.6),
+    new THREE.Vector3(cx,        0, cz),
+  ];
+
+  // Minimap calibrate
+  var W = bnd.maxX-bnd.minX || 1;
+  var H = bnd.maxZ-bnd.minZ || 1;
+  mapScale = Math.min(78/W, 78/H);
+  mapOX = 4 + (86-W*mapScale)/2;
+  mapOZ = 4 + (86-H*mapScale)/2;
+}
+
+// ═══════════════════════════════════════
+//  INTERACTION
+// ═══════════════════════════════════════
+function interact(id){
+  if(id==='owner'){
+    if(!G.found.talked){
+      G.found.talked=true;
+      showMsg('Хозяин: "Кот! Беги! Медный ключ светится посередине. Амулет 💜 — справа. Золотой 🔑 — слева в глубине. Выход светится зелёным! Только держись от НЕЁ подальше..." 👴',6500);
+    } else {
+      var t=['Хозяин: "Амулет отпугнёт её!"','Хозяин: "Золотой ключ — у левой стены!"','Хозяин: "Выход светится зелёным справа!"'];
+      showMsg(t[Math.floor(Math.random()*t.length)],2800);
+    }
+  } else if(id==='key1'){
+    if(!G.found.key1){
+      G.found.key1=true;
+      var o=scene.getObjectByName('k1'); if(o) o.visible=false;
+      addItem('🗝️','Медный ключ');
+      showMsg('Медный ключ найден! Ищи амулет 💜 справа!',3000);
+    } else showMsg('Уже взято!');
+  } else if(id==='amulet'){
+    if(!G.found.amulet){
+      G.found.amulet=true;
+      var o=scene.getObjectByName('amulet'); if(o) o.visible=false;
+      addItem('💜','Амулет');
+      showMsg('АМУЛЕТ! Смерть отступит от тебя. Теперь ищи золотой ключ 🔑 слева!',4000);
+    } else showMsg('Амулет уже у тебя!');
+  } else if(id==='key2'){
+    if(hasItem('Медный ключ')){
+      if(!G.found.key2){
+        G.found.key2=true;
+        var o=scene.getObjectByName('k2'); if(o) o.visible=false;
+        addItem('🔑','Золотой ключ');
+        showMsg('ЗОЛОТОЙ КЛЮЧ! Беги к зелёному выходу справа! 🏃',3500);
+      } else showMsg('Уже взято!');
+    } else showMsg('Сначала нужен медный ключ!');
+  } else if(id==='exit'){
+    if(hasItem('Золотой ключ')){
+      gameRunning=false;
+      document.getElementById('vignette').className='';
+      setTimeout(function(){ document.getElementById('win').style.display='flex'; },600);
+    } else showMsg('Дверь заперта! Нужен 🔑 Золотой ключ.');
+  }
+}
+function doInteract(){ if(targetObj && targetObj.userData.action) targetObj.userData.action(); }
+
+// ═══════════════════════════════════════
+//  MINIMAP DRAW
+// ═══════════════════════════════════════
+function drawMinimap(){
+  var mc  = document.getElementById('mmc');
+  var ctx = mc.getContext('2d');
+  var bnd = floorBounds;
+
+  ctx.clearRect(0,0,86,86);
+  ctx.fillStyle='rgba(8,4,18,.84)'; ctx.fillRect(0,0,86,86);
+  // border
+  ctx.strokeStyle='rgba(100,70,28,.35)'; ctx.lineWidth=1.5;
+  var W=bnd.maxX-bnd.minX, H=bnd.maxZ-bnd.minZ;
+  ctx.strokeRect(mapOX-2, mapOZ-2, W*mapScale+4, H*mapScale+4);
+
+  function toM(wx,wz){ return [(wx-bnd.minX)*mapScale+mapOX, (wz-bnd.minZ)*mapScale+mapOZ]; }
+
+  // pickups
+  [['k1','#E8C020'],['amulet','#AA00FF'],['k2','#FFD700'],['exitdoor','#00FF88']].forEach(function(p){
+    var obj=scene.getObjectByName(p[0]);
+    if(obj&&obj.visible){
+      var c=toM(obj.position.x,obj.position.z);
+      ctx.fillStyle=p[1]; ctx.beginPath(); ctx.arc(c[0],c[1],2.5,0,Math.PI*2); ctx.fill();
+    }
+  });
+
+  // death
+  if(deathMesh){
+    var d=toM(deathMesh.position.x,deathMesh.position.z);
+    ctx.fillStyle='#FF2222'; ctx.beginPath(); ctx.arc(d[0],d[1],4,0,Math.PI*2); ctx.fill();
+  }
+
+  // player
+  var p=toM(camera.position.x,camera.position.z);
+  ctx.fillStyle='#FFD700'; ctx.beginPath(); ctx.arc(p[0],p[1],3.5,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#FFD700'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(p[0],p[1]);
+  ctx.lineTo(p[0]+Math.sin(-yaw)*9,p[1]+Math.cos(-yaw)*9); ctx.stroke();
+}
+
+// ═══════════════════════════════════════
+//  GAME LOOP
+// ═══════════════════════════════════════
+function loop(){
+  requestAnimationFrame(loop);
+  if(!engineReady) return;
+  var dt = Math.min(clock.getDelta(), .05);
+  if(!gameRunning){
+    renderer.render(scene,camera);
+    return;
+  }
+  updateMove(dt);
+  updateDyn(dt);
+  updateDeath(dt);
+  updateRC();
+  drawMinimap();
+  renderer.render(scene,camera);
+}
+
+function updateMove(dt){
+  var spd = MOVE_SPEED*dt;
+  var dx = joyVec.x, dz = joyVec.y;
+  if(Math.abs(dx)>.08||Math.abs(dz)>.08){
+    var len=Math.sqrt(dx*dx+dz*dz);
+    dx/=len; dz/=len;
+    var cos=Math.cos(yaw), sin=Math.sin(yaw);
+    var wx=dx*cos+dz*sin;
+    var wz=-dx*sin+dz*cos;
+    var nx=camera.position.x+wx*spd;
+    var nz=camera.position.z+wz*spd;
+    nx=Math.max(floorBounds.minX+.5, Math.min(floorBounds.maxX-.5, nx));
+    nz=Math.max(floorBounds.minZ+.5, Math.min(floorBounds.maxZ-.5, nz));
+    camera.position.x=nx;
+    camera.position.z=nz;
+  }
+  camera.rotation.order='YXZ';
+  camera.rotation.y=yaw;
+  camera.rotation.x=pitch;
+}
+
+function updateDyn(dt){
+  for(var i=0;i<dynObjs.length;i++){
+    var d=dynObjs[i]; d.t+=dt;
+    if(d.type==='bob'&&d.mesh&&d.mesh.visible){
+      d.mesh.position.y=d.base+Math.sin(d.t*2.2)*.065;
+      d.mesh.rotation.y+=dt*1.5;
+    } else if(d.type==='deathEye'&&d.light){
+      d.light.intensity=d.base+Math.sin(d.t*5+d.base)*.32+Math.cos(d.t*9)*.18;
+    } else if(d.type==='lamp'&&d.light){
+      d.light.intensity=d.base+Math.sin(d.t*1.2)*.1;
+    }
+  }
+  if(deathMixer) deathMixer.update(dt);
+}
+
+function updateDeath(dt){
+  if(!deathMesh||deathCaught) return;
+  var wp=deathWP[deathWpIdx];
+  if(!wp) return;
+  var dp=deathMesh.position;
+  var dx=wp.x-dp.x, dz=wp.z-dp.z;
+  var dist=Math.sqrt(dx*dx+dz*dz);
+  if(dist<0.7){
+    deathWpT+=dt;
+    if(deathWpT>1.3){ deathWpIdx=(deathWpIdx+1)%deathWP.length; deathWpT=0; }
+  } else {
+    var spd=DEATH_SPEED*dt;
+    dp.x+=dx/dist*spd; dp.z+=dz/dist*spd;
+    deathMesh.rotation.y=Math.atan2(dx,dz)+Math.PI;
+  }
+  var pdx=camera.position.x-dp.x, pdz=camera.position.z-dp.z;
+  var pdist=Math.sqrt(pdx*pdx+pdz*pdz);
+  var danger=Math.max(0,1-pdist/DEATH_WARN);
+  document.getElementById('dfill').style.width=(danger*100)+'%';
+  document.getElementById('vignette').className=pdist<DEATH_WARN*.5?'near':'';
+  if(pdist<DEATH_CATCH){
+    if(hasItem('Амулет')){
+      if(!deathRepelled){
+        deathRepelled=true;
+        showMsg('💜 Амулет сияет — Смерть отступила!',2800);
+        setTimeout(function(){deathRepelled=false;},8000);
+      }
+      dp.x-=dx/Math.max(dist,.1)*4;
+      dp.z-=dz/Math.max(dist,.1)*4;
+      deathWpIdx=(deathWpIdx+2)%deathWP.length;
+    } else {
+      deathCaught=true; gameRunning=false;
+      document.getElementById('vignette').className='caught';
+      setTimeout(function(){ document.getElementById('gameover').style.display='flex'; },1200);
+    }
+  }
+}
+
+function updateRC(){
+  if(!raycaster||!camera) return;
+  raycaster.setFromCamera({x:0,y:0}, camera);
+  var hits=raycaster.intersectObjects(interactables,false);
+  var btn=document.getElementById('actbtn');
+  if(hits.length>0 && hits[0].distance<INTERACT_DIST){
+    var obj=hits[0].object;
+    if(obj.userData.interactable){
+      targetObj=obj;
+      document.getElementById('actlbl').textContent=obj.userData.label||'Действие';
+      btn.classList.toggle('dm', obj.userData.id==='amulet');
+      btn.classList.add('vis');
+      return;
+    }
+  }
+  targetObj=null; btn.classList.remove('vis','dm');
+}
+
+// ═══════════════════════════════════════
+//  ENGINE INIT
+// ═══════════════════════════════════════
+function initEngine(){
+  var canvas = document.getElementById('c');
+  renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true, powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x09080F);
+  scene.fog = new THREE.FogExp2(0x09080F, .05);
+
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, .05, 200);
+  camera.position.set(0, PLAYER_H, 5);
+
+  raycaster = new THREE.Raycaster();
+  clock     = new THREE.Clock();
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0xAA99CC, .45));
+  var hemi = new THREE.HemisphereLight(0xC0B8E0, 0x1A1020, .5);
+  scene.add(hemi);
+  var sun = new THREE.DirectionalLight(0xFFE8C0, .85);
+  sun.position.set(12,20,12); sun.castShadow=true;
+  sun.shadow.mapSize.width = sun.shadow.mapSize.height = 2048;
+  sun.shadow.camera.left=-35; sun.shadow.camera.right=35;
+  sun.shadow.camera.top=35;   sun.shadow.camera.bottom=-35;
+  sun.shadow.camera.near=.1;  sun.shadow.camera.far=100;
+  scene.add(sun);
+
+  // Fallback floor
+  var grd = new THREE.GridHelper(60,60,0x1A1030,0x0E0820);
+  grd.material.opacity=.25; grd.material.transparent=true;
+  scene.add(grd);
+
+  engineReady = true;
+  loop();
+}
+
+// ═══════════════════════════════════════
+//  LOAD FLOORPLAN
+// ═══════════════════════════════════════
+function loadFloorplan(){
+  setStep('Загрузка планировки...', 40);
+  var loader = new THREE.GLTFLoader();
+  try{
+    var draco = new THREE.DRACOLoader();
+    draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
+    loader.setDRACOLoader(draco);
+  }catch(e){}
+
+  loader.load(
+    'floorplan.glb',
+    function(gltf){
+      setStep('Обработка модели...', 72);
+      var model = gltf.scene;
+      // Fit to ~30 units
+      var b = new THREE.Box3().setFromObject(model);
+      var c = new THREE.Vector3(); b.getCenter(c);
+      var sz= new THREE.Vector3(); b.getSize(sz);
+      var s = 30/Math.max(sz.x,sz.y,sz.z);
+      model.scale.setScalar(s);
+      model.position.sub(c.clone().multiplyScalar(s));
+      var b2=new THREE.Box3().setFromObject(model);
+      model.position.y -= b2.min.y;
+
+      model.traverse(function(o){
+        if(o.isMesh){
+          o.castShadow=true; o.receiveShadow=true;
+          var mats=Array.isArray(o.material)?o.material:[o.material];
+          mats.forEach(function(m){
+            if(m.color) m.color.multiplyScalar(.72);
+            m.needsUpdate=true;
+          });
+        }
+      });
+      scene.add(model);
+
+      var b3=new THREE.Box3().setFromObject(model);
+      floorBounds={
+        minX:b3.min.x+.8, maxX:b3.max.x-.8,
+        minZ:b3.min.z+.8, maxZ:b3.max.z-.8
+      };
+      camera.position.set(
+        (floorBounds.minX+floorBounds.maxX)/2,
+        PLAYER_H,
+        (floorBounds.minZ+floorBounds.maxZ)/2+2
+      );
+      yaw=Math.PI; pitch=0;
+
+      setStep('Размещение персонажей...', 82);
+      placeGameObjects();
+      loadDeathFBX();
+    },
+    function(prog){
+      if(prog.total) setStep('Планировка '+Math.round(prog.loaded/prog.total*100)+'%...', 40+prog.loaded/prog.total*30);
+    },
+    function(err){
+      console.warn('GLB error – fallback room', err);
+      buildFallback();
+    }
+  );
+}
+
+function buildFallback(){
+  var R=22;
+  scene.add(pos(mkBox(R,.15,R,0x4A3218),0,-.07,0));
+  [[R,4,.15,0,2,-R/2],[R,4,.15,0,2,R/2],[.15,4,R,-R/2,2,0],[.15,4,R,R/2,2,0]].forEach(function(a){
+    scene.add(pos(mkBox(a[0],a[1],a[2],0x3E2810),a[3],a[4],a[5]));
+  });
+  floorBounds={minX:-10,maxX:10,minZ:-10,maxZ:10};
+  camera.position.set(0,PLAYER_H,5); yaw=Math.PI; pitch=0;
+  placeGameObjects();
+  loadDeathFBX();
+}
+
+// ═══════════════════════════════════════
+//  LOAD DEATH.FBX
+// ═══════════════════════════════════════
+function loadDeathFBX(){
+  var cx=(floorBounds.minX+floorBounds.maxX)/2;
+  var cz=(floorBounds.minZ+floorBounds.maxZ)/2;
+
+  if(typeof THREE.FBXLoader==='undefined'){
+    deathMesh=makeDeathMesh(cx+2,0,cz-1);
+    finishLoad();
+    return;
+  }
+  setStep('Загрузка Смерти...', 88);
+  var loader=new THREE.FBXLoader();
+  loader.load('Death.fbx',
+    function(fbx){
+      var b=new THREE.Box3().setFromObject(fbx);
+      var sz=new THREE.Vector3(); b.getSize(sz);
+      var s=2.3/Math.max(sz.x,sz.y,sz.z);
+      fbx.scale.setScalar(s);
+      var b2=new THREE.Box3().setFromObject(fbx);
+      fbx.position.set(cx+2,-b2.min.y,cz-1);
+      fbx.rotation.y=Math.PI;
+      fbx.traverse(function(o){
+        if(o.isMesh){
+          o.castShadow=true;
+          var mats=Array.isArray(o.material)?o.material:[o.material];
+          mats.forEach(function(m){if(m.color)m.color.multiplyScalar(.5);});
+        }
+      });
+      var el=new THREE.PointLight(0xFF0000,1.8,3.5);
+      el.position.set(0,2,.35); fbx.add(el);
+      dynObjs.push({type:'deathEye',light:el,base:1.8,t:0});
+      scene.add(fbx);
+      deathMesh=fbx;
+      if(fbx.animations&&fbx.animations.length){
+        deathMixer=new THREE.AnimationMixer(fbx);
+        deathMixer.clipAction(fbx.animations[0]).play();
+      }
+      finishLoad();
+    },
+    function(p){
+      if(p.total) setStep('Смерть '+Math.round(p.loaded/p.total*100)+'%...', 88+p.loaded/p.total*8);
+    },
+    function(err){
+      console.warn('FBX fail – placeholder',err);
+      deathMesh=makeDeathMesh(cx+2,0,cz-1);
+      finishLoad();
+    }
+  );
+}
+
+function finishLoad(){
+  setStep('Готово! 🐱', 100);
+  setTimeout(function(){
+    document.getElementById('loading').style.display='none';
+    // Show HUD
+    ['rlabel','dangerbar','minimap','invbar','xhair'].forEach(function(id){
+      var el=document.getElementById(id);
+      el.style.display=id==='invbar'?'flex':id==='dangerbar'?'flex':'block';
+    });
+    document.getElementById('joypad').style.display='block';
+    document.getElementById('lookzone').style.pointerEvents='all';
+    document.getElementById('lookzone').style.display='block';
+    gameRunning=true;
+  }, 500);
+}
+
+// ═══════════════════════════════════════
+//  LOAD SCRIPTS → INIT
+// ═══════════════════════════════════════
+function loadScript(url, ok, fail){
+  var s=document.createElement('script');
+  s.src=url;
+  s.onload=ok;
+  s.onerror=fail||ok;
+  document.head.appendChild(s);
+}
+
+function startGame(){
+  document.getElementById('start').style.display='none';
+  setStep('Загрузка GLTFLoader...', 10);
+  loadScript(
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+    function(){
+      setStep('Загрузка DRACOLoader...', 18);
+      loadScript(
+        'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js',
+        function(){
+          setStep('Загрузка FBXLoader...', 26);
+          loadScript(
+            'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js',
+            function(){
+              setStep('Инициализация движка...', 34);
+              initEngine();
+              loadFloorplan();
+            }
+          );
+        }
+      );
+    }
+  );
+}
+
+// ═══════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════
+var joyEl    = document.getElementById('joypad');
+var joyKnob  = document.getElementById('joy-knob');
+var lookEl   = document.getElementById('lookzone');
+
+joyEl.addEventListener('touchstart',function(e){
+  e.preventDefault();
+  var t=e.changedTouches[0]; joyTouchId=t.identifier;
+  var r=joyEl.getBoundingClientRect();
+  joyOrigin={x:r.left+r.width/2, y:r.top+r.height/2};
+},{passive:false});
+
+joyEl.addEventListener('touchmove',function(e){
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier!==joyTouchId) continue;
+    var dx=t.clientX-joyOrigin.x, dy=t.clientY-joyOrigin.y;
+    var d=Math.min(Math.sqrt(dx*dx+dy*dy),44);
+    var a=Math.atan2(dy,dx);
+    joyKnob.style.transform='translate(calc(-50% + '+Math.cos(a)*d+'px),calc(-50% + '+Math.sin(a)*d+'px))';
+    joyVec.x=Math.cos(a)*d/44; joyVec.y=Math.sin(a)*d/44;
+  }
+},{passive:false});
+
+joyEl.addEventListener('touchend',function(e){
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier!==joyTouchId) continue;
+    joyTouchId=null;
+    joyKnob.style.transform='translate(-50%,-50%)';
+    joyVec.x=0; joyVec.y=0;
+  }
+},{passive:false});
+
+lookEl.addEventListener('touchstart',function(e){
+  e.preventDefault();
+  var t=e.changedTouches[0]; lookTouchId=t.identifier;
+  lookLast={x:t.clientX,y:t.clientY};
+},{passive:false});
+
+lookEl.addEventListener('touchmove',function(e){
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier!==lookTouchId) continue;
+    yaw-=(t.clientX-lookLast.x)*SENS;
+    pitch-=(t.clientY-lookLast.y)*SENS;
+    pitch=Math.max(-Math.PI/2.5,Math.min(Math.PI/2.5,pitch));
+    lookLast={x:t.clientX,y:t.clientY};
+  }
+},{passive:false});
+
+lookEl.addEventListener('touchend',function(e){
+  e.preventDefault();
+  for(var i=0;i<e.changedTouches.length;i++){
+    if(e.changedTouches[i].identifier===lookTouchId) lookTouchId=null;
+  }
+  if(targetObj&&targetObj.userData.action) targetObj.userData.action();
+},{passive:false});
+
+// Desktop
+var keys={};
+window.addEventListener('keydown',function(e){
+  keys[e.code]=true;
+  if(e.code==='KeyE') doInteract();
+});
+window.addEventListener('keyup',function(e){ keys[e.code]=false; });
+setInterval(function(){
+  if(!engineReady) return;
+  joyVec.x=(keys['KeyD']||keys['ArrowRight']?1:0)-(keys['KeyA']||keys['ArrowLeft']?1:0);
+  joyVec.y=(keys['KeyS']||keys['ArrowDown']?1:0)-(keys['KeyW']||keys['ArrowUp']?1:0);
+},16);
+
+var mDown=false, mLast={x:0,y:0};
+document.addEventListener('mousedown',function(e){
+  if(e.button===0&&e.target.id==='c'){ mDown=true; mLast={x:e.clientX,y:e.clientY}; }
+});
+document.addEventListener('mouseup',function(){ mDown=false; });
+document.addEventListener('mousemove',function(e){
+  if(!mDown) return;
+  yaw-=(e.clientX-mLast.x)*SENS;
+  pitch=Math.max(-Math.PI/2.5,Math.min(Math.PI/2.5,pitch-(e.clientY-mLast.y)*SENS));
+  mLast={x:e.clientX,y:e.clientY};
+});
+document.addEventListener('click',function(e){
+  if(e.target.id==='c'&&targetObj) doInteract();
+});
+
+// RESIZE — guarded
+window.addEventListener('resize',function(){
+  if(!renderer||!camera) return;
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>
